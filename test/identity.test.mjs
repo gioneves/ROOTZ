@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { extractEasingTable, compareTables, compareViaBridge, GSAP_BRIDGE } from '../lib/identity.mjs';
+import {
+  extractEasingTable, compareTables, compareViaBridge,
+  GSAP_BRIDGE, GSAP_BRIDGE_CALIBRATED
+} from '../lib/identity.mjs';
 
 const fx = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const zrSrc = readFileSync(fx + 'easing-zr.js', 'utf8');
@@ -48,4 +51,44 @@ test('compareViaBridge: cross-vocabulary via the ECharts↔GSAP bridge', () => {
   assert.equal(r.total, 2);
   assert.equal(r.identical, 1, 'cubicOut ≡ power2.out');
   assert.equal(r.divergent, 1, 'backInOut ≠ back.inOut (gene loss)');
+});
+
+// ── self-reference: the table is not self-contained ───────────────────────────
+
+test('extractEasingTable: detects the self-reference variable by NAME, not by assuming `yn`', async () => {
+  const src = readFileSync(fx + 'easing-selfref.js', 'utf8');
+  const t = extractEasingTable(src);
+  assert.ok(t, 'extracts the table');
+  // bounceIn = 1 - bounceOut(1-t); bounceOut = t² ⇒ bounceIn(0.25) = 1 - 0.5625
+  assert.equal(t.bounceIn(0.25), 1 - 0.75 * 0.75,
+    'the self-referencing function is rebound against the extracted table');
+});
+
+test('compareNames: samples < 2 is refused (it would divide by zero)', () => {
+  const a = extractEasingTable(zrSrc);
+  assert.throws(() => compareTables(a, a, 1), /samples must be an integer/);
+});
+
+// ── the calibrated bridge: frozen defaults are not code divergences ───────────
+
+test('GSAP_BRIDGE omits elastic on purpose; GSAP_BRIDGE_CALIBRATED supplies the parameters', () => {
+  for (const n of ['elasticIn', 'elasticOut', 'elasticInOut']) {
+    assert.equal(GSAP_BRIDGE[n], undefined, `${n} has no default-parameter pairing`);
+  }
+  assert.equal(GSAP_BRIDGE_CALIBRATED.elasticOut, 'elastic.out(1,0.4)');
+  assert.equal(GSAP_BRIDGE_CALIBRATED.backInOut, 'back.inOut(2.5949095)');
+  // 1.70158 × 1.525 — Penner's In-Out exception, pre-multiplied in the bundle
+  assert.ok(Math.abs(2.5949095 - 1.70158 * 1.525) < 1e-12);
+  assert.equal(GSAP_BRIDGE_CALIBRATED.backIn, GSAP_BRIDGE.backIn,
+    'backIn/backOut already agree at the default 1.70158');
+});
+
+test('compareViaBridge: an easing the bridge does not pair is reported as UNPAIRED', () => {
+  const zr = extractEasingTable(zrSrc);
+  const gsSrcTable = extractEasingTable(gsSrc);
+  const mockGsap = { parseEase: (name) => name === 'power2.out' ? gsSrcTable.cubicOut : null };
+  const r = compareViaBridge(zr, mockGsap, 1001, { cubicOut: 'power2.out' });
+  assert.equal(r.total, 1);
+  assert.deepEqual(r.unpaired.sort(), ['backInOut', 'linear'],
+    'un-bridged easings are visible, not silently absent from the denominator');
 });
