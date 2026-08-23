@@ -1,0 +1,33 @@
+{
+  "name": "bundle-dna",
+  "version": "0.1.0",
+  "description": "Phylogenetic forensics for minified JavaScript libraries — numeric identity tests between bundles, lineage fingerprints of path-command tables, and shipped-surface censuses. Built on the method developed during the ROOTZ archaeological analysis.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Giovani Neves",
+  "bin": {
+    "bundle-dna": "bin/bundle-dna.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "docs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "bundle",
+    "forensics",
+    "phylogenetics",
+    "echarts",
+    "zrender",
+    "gsap",
+    "minified",
+    "reverse-engineering"
+  ]
+}
