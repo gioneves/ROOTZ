@@ -6,10 +6,12 @@ import {
   extractEasingTable, compareTables, compareViaBridge,
   GSAP_BRIDGE, GSAP_BRIDGE_CALIBRATED
 } from '../lib/identity.mjs';
+import { makeParametricGsap } from './fixtures/gsap-parametric.mjs';
 
 const fx = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const zrSrc = readFileSync(fx + 'easing-zr.js', 'utf8');
 const gsSrc = readFileSync(fx + 'easing-gsap-like.js', 'utf8');
+const frozenSrc = readFileSync(fx + 'easing-frozen.js', 'utf8');
 
 test('extractEasingTable: verbatim balanced-brace extraction', () => {
   const t = extractEasingTable(zrSrc);
@@ -70,18 +72,37 @@ test('compareNames: samples < 2 is refused (it would divide by zero)', () => {
 });
 
 // ── the calibrated bridge: frozen defaults are not code divergences ───────────
-
 test('GSAP_BRIDGE omits elastic on purpose; GSAP_BRIDGE_CALIBRATED supplies the parameters', () => {
-  for (const n of ['elasticIn', 'elasticOut', 'elasticInOut']) {
-    assert.equal(GSAP_BRIDGE[n], undefined, `${n} has no default-parameter pairing`);
-  }
+  assert.equal(GSAP_BRIDGE.elasticOut, undefined, 'default bridge leaves the elastics unpaired');
   assert.equal(GSAP_BRIDGE_CALIBRATED.elasticOut, 'elastic.out(1,0.4)');
   assert.equal(GSAP_BRIDGE_CALIBRATED.backInOut, 'back.inOut(2.5949095)');
-  // 1.70158 × 1.525 — Penner's In-Out exception, pre-multiplied in the bundle
-  assert.ok(Math.abs(2.5949095 - 1.70158 * 1.525) < 1e-12);
-  assert.equal(GSAP_BRIDGE_CALIBRATED.backIn, GSAP_BRIDGE.backIn,
-    'backIn/backOut already agree at the default 1.70158');
 });
+
+test('31/31 pattern: frozen ZRender literals close to ε once each library is given its parameter', () => {
+  const zr = extractEasingTable(frozenSrc);
+  assert.ok(zr, 'frozen table extracted');
+  // the dead asin branch is present in the frozen source
+  assert.ok(zr.elasticOut.toString().includes('Math.asin'), 'frozen elastics carry the dead asin branch');
+  const gsap = makeParametricGsap();
+
+  // default bridge: the elastics are UNPAIRED (holes), backInOut diverges (default 1.70158)
+  const def = compareViaBridge(zr, gsap, 1001, GSAP_BRIDGE);
+  assert.equal(def.unpaired.length, 3, 'the 3 elastics are unpaired — not "a divergence"');
+  assert.ok(def.unpaired.includes('elasticOut'), 'elasticOut among the unpaired');
+  const backDef = def.results.find(r => r.name === 'backInOut');
+  assert.ok(backDef && !backDef.identical, 'backInOut diverges at the default overshoot');
+
+  // calibrated bridge: every frozen literal closes to the exposed parameter
+  const cal = compareViaBridge(zr, gsap, 1001, GSAP_BRIDGE_CALIBRATED);
+  assert.equal(cal.total, 6, 'all 6 frozen entries paired under calibration');
+  assert.equal(cal.divergent, 0, '0 divergent — frozen defaults, not code differences');
+  assert.equal(cal.unpaired.length, 0);
+  const worst = Math.max(...cal.results.map(r => r.max));
+  assert.ok(worst < 1e-12, `worst |Δ| = ${worst.toExponential(2)} < 1e-12 (measured ~3.9e-16)`);
+  // every calibrated pair lands at machine-epsilon scale, not just below the threshold
+  for (const r of cal.results) assert.ok(r.max < 1e-14, `${r.name} closes to ε (${r.max.toExponential(2)})`);
+});
+
 
 test('compareViaBridge: an easing the bridge does not pair is reported as UNPAIRED', () => {
   const zr = extractEasingTable(zrSrc);

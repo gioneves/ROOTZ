@@ -22,11 +22,16 @@ import {
 const USAGE = `bundle-dna — phylogenetic forensics for minified JS libraries
 
 USAGE
-  bundle-dna identity   --zrender <e.js> --gsap <g.js> [--samples N] [--calibrated]
-  bundle-dna identity   --table-a <a.js> --table-b <b.js> [--samples N]
+  bundle-dna identity   --zrender <e.js> --gsap <g.js> [--samples N] [--calibrated] [--yes]
+  bundle-dna identity   --table-a <a.js> --table-b <b.js> [--samples N] [--yes]
   bundle-dna lineage    --bundle <e.js> [--marker Ss] [--cmd "M:1,L:2,..."]
   bundle-dna census     --bundle <e.js> --corpus <path> [--corpus <path> ...]
                         [--exclude name,name] [--ext .js,.md]
+
+SECURITY
+  identity evaluates a slice of the analysed bundle and executes the comparison
+  bundle. Only analyse artifacts you are willing to run. A stderr warning is
+  printed unless --yes (or BUNDLE_DNA_ASSUME_YES=1) is given.
 
 INSTRUMENTS
   identity  numeric identity test between two easing tables (same-name or
@@ -98,6 +103,20 @@ async function cmdIdentity(args) {
   const gs = flag(args, '--gsap');
   const ta = flag(args, '--table-a');
   const tb = flag(args, '--table-b');
+  // ⚠️ SECURITY (runtime, stderr): identity EVALUATES a slice of the analysed
+  // bundle and EXECUTES the comparison bundle (`--gsap`). Analyse only artifacts
+  // you are willing to run, or run in a sandbox. Suppress with --yes or
+  // BUNDLE_DNA_ASSUME_YES=1 (also honoured by the same name in the environment).
+  const assumeYes = has(args, '--yes') || process.env.BUNDLE_DNA_ASSUME_YES === '1';
+  if (!assumeYes) {
+    const subject = (zr && gs) ? `evaluates a slice of ${zr} and executes ${gs}`
+      : (ta && tb) ? `evaluates slices of ${ta} and ${tb}` : null;
+    if (subject) {
+      console.error(`bundle-dna: ⚠ SECURITY — identity ${subject} via eval/require. ` +
+        `Only analyse artifacts you are willing to run (or run in a sandbox). ` +
+        `Suppress with --yes or BUNDLE_DNA_ASSUME_YES=1.`);
+    }
+  }
   if (zr && gs) {
     const table = extractEasingTable(read(zr));
     if (!table) throw new Error('easing table not found in --zrender bundle (marker `{linear:function` missing)');

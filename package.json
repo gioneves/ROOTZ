@@ -1,6 +1,6 @@
 {
   "name": "bundle-dna",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Phylogenetic forensics for minified JavaScript libraries — numeric identity tests between bundles, lineage fingerprints of path-command tables, and shipped-surface censuses. Built on the method developed during the ROOTZ archaeological analysis.",
   "type": "module",
   "license": "MIT",
