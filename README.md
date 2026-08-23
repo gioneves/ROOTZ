@@ -182,6 +182,20 @@ MIT. The method is documented; the code is yours to fork. If you build
 something on the identity or lineage results, citing the method helps the next
 archaeologist find the same haystack.
 
+## Publishing
+
+The repo is ready to publish. With the GitHub CLI:
+
+```bash
+# create the public repo and push
+gh repo create bundle-dna --public --source . --remote origin --push
+
+# file the three v1.1 issues (texts in docs/ROADMAP.md)
+gh issue create --title "instrument genes: magic-constant inventories" --body-file docs/ROADMAP.md
+gh issue create --title "instrument deadbranch: silenced branches" --body-file docs/ROADMAP.md
+gh issue create --title "instrument amputations: historical diffs across git tags" --body-file docs/ROADMAP.md
+```
+
 ---
 
 *"The mushroom grows because the grave was fertile."* — the ROOTZ analysis
